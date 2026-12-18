@@ -24,7 +24,6 @@ enum Pins : byte
 
 // Define global macros
 const char SENSING_FILE_NAME[] = "sdata.csv";
-const char OPERATION_FILE_NAME[] = "odata.csv";
 const int SENSING_ARRAY_LENGTH = 5;
 const int OPERATION_ARRAY_LENGTH = 3;
 const int timeOffset = 15;
@@ -37,8 +36,6 @@ bool isInactive;
 bool hasDisplay = false;
 bool alarm1Set = false;
 bool initialMeasurement = true;
-bool initialOnTracking = true;
-bool initialOffTracking = true;
 unsigned long previousMeasurement = 0L;
 unsigned long previousMillis = 0L;
 unsigned long previousTest = 0L;
