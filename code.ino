@@ -39,13 +39,9 @@ bool initialMeasurement = true;
 unsigned long previousMeasurement = 0L;
 unsigned long previousMillis = 0L;
 unsigned long previousTest = 0L;
-unsigned long previousOnTime = 0L;
-unsigned long previousOffTime = 0L;
 uint16_t co2Concentration = 0;
 float temperature = 0.0f;
 float relativeHumidity = 0.0f;
-float timeOn = 0.0f;
-float timeOff = 0.0f;
 
 // Declare component objects
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -74,15 +70,6 @@ void loop()
   // Check if current time is not between 6AM and 8PM
   if (isInactive)
   {
-    char timeOnText[7], timeOffText[7];
-    char currentDate[] = "YYYY-MM-DD";
-    ds3231.now().toString(currentDate);
-
-    dtostrf(timeOn, 3, 2, timeOnText);
-    dtostrf(timeOff, 3, 2, timeOffText);
-    char *content[] = {currentDate, timeOnText, timeOffText};
-    writeToCard(OPERATION_FILE_NAME, content);
-
     while (isInactive)
     {
       // Put Arduino and components to sleep
@@ -165,22 +152,6 @@ void handleEvent()
       // Check if temperature, humidity, and co2 are above normal level
       if (temperature > 26 && relativeHumidity > 60 && co2Concentration > 1000)
       {
-        initialOffTracking = true;
-
-        if (initialOnTracking)
-        {
-          previousOnTime = millis();
-          initialOnTracking = false;
-        }
-
-        unsigned long elapsedTime = currentTime - previousOnTime;
-
-        if (elapsedTime >= 1000)
-        {
-          timeOn += elapsedTime / 1000;
-          previousOnTime = currentTime;
-        }
-
         digitalWrite(RELAY_PIN, LOW);
         digitalWrite(RED_LED_PIN, LOW);
         digitalWrite(GREEN_LED_PIN, HIGH);
@@ -189,22 +160,6 @@ void handleEvent()
       // Check if temperature, humidity, and co2 are within normal level
       else
       {
-        initialOnTracking = true;
-
-        if (initialOffTracking)
-        {
-          previousOffTime = millis();
-          initialOffTracking = false;
-        }
-
-        unsigned long elapsedTime = currentTime - previousOffTime;
-
-        if (elapsedTime >= 1000)
-        {
-          timeOff += elapsedTime / 1000;
-          previousOffTime = currentTime;
-        }
-
         digitalWrite(RELAY_PIN, HIGH);
         digitalWrite(RED_LED_PIN, HIGH);
         digitalWrite(GREEN_LED_PIN, LOW);
@@ -215,45 +170,7 @@ void handleEvent()
     else
     {
       // Store the current state of rocker switch
-      unsigned long currentTime = millis();
-
       byte isOn = digitalRead(ROCKER_SWITCH_PIN);
-
-      if (isOn == LOW)
-      {
-        initialOffTracking = true;
-        if (initialOnTracking)
-        {
-          previousOnTime = millis();
-          initialOnTracking = false;
-        }
-
-        unsigned long elapsedTime = currentTime - previousOnTime;
-
-        if (elapsedTime >= 1000)
-        {
-          timeOn += elapsedTime / 1000;
-          previousOnTime = currentTime;
-        }
-      }
-
-      if (isOn == HIGH)
-      {
-        initialOnTracking = true;
-        unsigned long elapsedTime = currentTime - previousOffTime;
-
-        if (initialOffTracking)
-        {
-          previousOffTime = millis();
-          initialOffTracking = false;
-        }
-
-        if (elapsedTime >= 1000)
-        {
-          timeOff += elapsedTime / 1000;
-          previousOffTime = currentTime;
-        }
-      }
 
       // Turn relay, red led, and green led on or off
       digitalWrite(RELAY_PIN, isOn);
@@ -654,8 +571,6 @@ void resetComponents()
   // Reset necessary variables
   previousMeasurement = 0;
   previousMillis = 0;
-  timeOn = 0.0f;
-  timeOff = 0.0f;
   hasDisplay = false;
   isInactive = false;
 
