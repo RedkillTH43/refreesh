@@ -25,7 +25,6 @@ enum Pins : byte
 // Define global macros
 const char SENSING_FILE_NAME[] = "sdata.csv";
 const int SENSING_ARRAY_LENGTH = 5;
-const int OPERATION_ARRAY_LENGTH = 3;
 const int timeOffset = 15;
 const unsigned long DISPLAY_INTERVAL = 5000L;
 const unsigned long MEASURE_INTERVAL = DISPLAY_INTERVAL * 2;
@@ -64,9 +63,9 @@ void loop()
 {
   // Initialize necessary variables
   uint8_t currentHour = ds3231.now().hour();
-  isInactive = (currentHour < 6 || currentHour >= 20);
+  isInactive = (currentHour < 6 || currentHour >= 18);
 
-  // Check if current time is not between 6AM and 8PM
+  // Check if current time is not between 6AM and 6PM
   if (isInactive)
   {
     while (isInactive)
@@ -81,8 +80,8 @@ void loop()
       beginMeasurement();
       handleEvent();
 
-      uint8_t currentHour = ds3231.now().hour();
-      isInactive = (currentHour < 6 || currentHour >= 20);
+      currentHour = ds3231.now().hour();
+      isInactive = (currentHour < 6 || currentHour >= 18);
     }
 
     // Reset all components after waking up
@@ -113,8 +112,9 @@ void handleEvent()
     char tempText[7], humidityText[7], co2Text[7];
     char currentDate[] = "YYYY-MM-DD";
     char currentTime[] = "hh:mm:ss";
-    ds3231.now().toString(currentTime);
-    ds3231.now().toString(currentDate);
+    DateTime now = ds3231.now();
+    now.toString(currentTime);
+    now.toString(currentDate);
 
     // Convert values to strings
     dtostrf(temperature, 3, 2, tempText);
@@ -132,7 +132,7 @@ void handleEvent()
     alarm1Set = false;
 
     // Set another alarm for 1-hour interval
-    setAlarm(ds3231.now() + TimeSpan(0, 1, -ds3231.now().minute(), -ds3231.now().second()), DS3231_A1_Minute);
+    setAlarm(now + TimeSpan(0, 1, -now.minute(), -now.second()), DS3231_A1_Minute);
     alarm1Set = true;
   }
 
@@ -146,10 +146,8 @@ void handleEvent()
     // Check if in Auto Mode
     if (isAuto == LOW)
     {
-      unsigned long currentTime = millis();
-
       // Check if temperature, humidity, and co2 are above normal level
-      if (temperature > 26 && relativeHumidity > 60 && co2Concentration > 1000)
+      if (temperature >= 26 && relativeHumidity >= 60 && co2Concentration >= 600)
       {
         digitalWrite(RELAY_PIN, LOW);
         digitalWrite(RED_LED_PIN, LOW);
@@ -169,12 +167,12 @@ void handleEvent()
     else
     {
       // Store the current state of rocker switch
-      byte isOn = digitalRead(ROCKER_SWITCH_PIN);
+      byte state = digitalRead(ROCKER_SWITCH_PIN);
 
       // Turn relay, red led, and green led on or off
-      digitalWrite(RELAY_PIN, isOn);
-      digitalWrite(RED_LED_PIN, isOn);
-      digitalWrite(GREEN_LED_PIN, !isOn);
+      digitalWrite(RELAY_PIN, state);
+      digitalWrite(RED_LED_PIN, state);
+      digitalWrite(GREEN_LED_PIN, !state);
     }
   }
 }
@@ -292,6 +290,7 @@ void initializeArduino()
 void initializeDS3231()
 {
   DateTime compileTime = DateTime(F(__DATE__), F(__TIME__));
+
   // Test I2C connection
   if (!ds3231.begin())
   {
@@ -322,7 +321,8 @@ void initializeDS3231()
   // Disable SQW pin to allow for alarm interrupt
   ds3231.writeSqwPinMode(DS3231_OFF);
 
-  setAlarm(ds3231.now() + TimeSpan(0, 1, -ds3231.now().minute(), -ds3231.now().second()), DS3231_A1_Minute);
+  DateTime now = ds3231.now();
+  setAlarm(now + TimeSpan(0, 1, -now.minute(), -now.second()), DS3231_A1_Minute);
   alarm1Set = true;
 }
 
@@ -352,19 +352,16 @@ void initializeLED()
 // Prepare relay on startup
 void initializeRelay()
 {
-  // Configure pin mode
-  pinMode(RELAY_PIN, OUTPUT);
-
   // Set relay HIGH, turning it OFF
   digitalWrite(RELAY_PIN, HIGH);
+
+  // Configure pin mode
+  pinMode(RELAY_PIN, OUTPUT);
 }
 
 // Prepare SCD41 on startup
 void initializeSCD41()
 {
-  // Declare necessary variables
-  uint16_t testResult = 0;
-
   // Connect to I2C
   scd41.begin(Wire, SCD41_I2C_ADDR_62);
   delay(30); // Wait for the sensor
@@ -403,6 +400,7 @@ void initializeSDCard()
 {
   bool status;
   bool displayed = false;
+  SD.end();
 
   // Check if there is no connection with sd card
   do
@@ -475,12 +473,14 @@ void beginMeasurement()
 // Power down Arduino and reset components
 void goToSleep()
 {
+  DateTime now = ds3231.now();
+
   // Reset alarms
   ds3231.clearAlarm(1);
   ds3231.disableAlarm(1);
   alarm1Set = false;
 
-  setAlarm(ds3231.now() + TimeSpan(0, 1, -ds3231.now().minute(), -ds3231.now().second()), DS3231_A1_Minute);
+  setAlarm(now + TimeSpan(0, 1, -now.minute(), -now.second()), DS3231_A1_Minute);
   alarm1Set = true;
 
   // Reset relay
@@ -533,6 +533,7 @@ void readFromCard(const char FILE_NAME[])
   bool displayed = false;
 
   SD.end();
+  SD.begin();
   dataFile = SD.open(FILE_NAME, FILE_READ);
 
   // Check if file does not exist
@@ -617,9 +618,10 @@ void writeToCard(const char FILE_NAME[], char *content[])
   File dataFile;
   bool status;
   bool displayed = false;
-  int length = (FILE_NAME == SENSING_FILE_NAME) ? SENSING_ARRAY_LENGTH : OPERATION_ARRAY_LENGTH;
+  int length = (FILE_NAME == SENSING_FILE_NAME) ? SENSING_ARRAY_LENGTH : 0;
 
   SD.end();
+  SD.begin();
   dataFile = SD.open(FILE_NAME, FILE_WRITE);
 
   // Check if file does not exist
@@ -641,6 +643,7 @@ void writeToCard(const char FILE_NAME[], char *content[])
     dataFile = SD.open(FILE_NAME, FILE_WRITE);
   }
 
+  // Loop through content and write to sd card`
   for (int i = 0; i < length; i++)
   {
     if (i == (length - 1))
