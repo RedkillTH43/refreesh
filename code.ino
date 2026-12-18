@@ -38,7 +38,6 @@ bool alarm1Set = false;
 bool initialMeasurement = true;
 unsigned long previousMeasurement = 0L;
 unsigned long previousMillis = 0L;
-unsigned long previousTest = 0L;
 uint16_t co2Concentration = 0;
 float temperature = 0.0f;
 float relativeHumidity = 0.0f;
