@@ -533,6 +533,7 @@ void readFromCard(const char FILE_NAME[])
   bool status;
   bool displayed = false;
 
+  SD.end();
   dataFile = SD.open(FILE_NAME, FILE_READ);
 
   // Check if file does not exist
@@ -619,6 +620,7 @@ void writeToCard(const char FILE_NAME[], char *content[])
   bool displayed = false;
   int length = (FILE_NAME == SENSING_FILE_NAME) ? SENSING_ARRAY_LENGTH : OPERATION_ARRAY_LENGTH;
 
+  SD.end();
   dataFile = SD.open(FILE_NAME, FILE_WRITE);
 
   // Check if file does not exist
