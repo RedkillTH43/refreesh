@@ -643,7 +643,7 @@ void writeToCard(const char FILE_NAME[], char *content[])
     dataFile = SD.open(FILE_NAME, FILE_WRITE);
   }
 
-  // Loop through content and write to sd card`
+  // Loop through content and write to sd card
   for (int i = 0; i < length; i++)
   {
     if (i == (length - 1))
